@@ -13,8 +13,7 @@
 #include <gdk/gdkx.h>
 #include <X11/Xlib.h>
 #include <X11/extensions/shape.h>
-#include "pixmaps/break.xpm"
-#include "pixmaps/idle.xpm"
+#include "pixmaps/idle.xbm"
 
 typedef enum {
   IDLE,
@@ -27,20 +26,17 @@ typedef struct timer {
   GdkWindow *gdkdockapp;
   Gtkwindow dialog;
   Entry entry;
-  Image image;
-  GdkPixmap *pixmap[NUMICONS];
-  GdkBitmap *bitmap[NUMICONS];
-  Break breaktime;
+  Label label;
   GTimeVal delay;
+  gboolean expired;
 } *Timer;
 
 static GList *timers;
+static GdkBitmap *bitmap;
 
 static Timer add_timer();
 static gboolean remove_timer(Timer t);
-static void set_icon_state(Timer t, Break on);
 static gboolean break_timeout(Timer t);
-static void reset_break(Timer t);
 static gboolean set_delay(Gtkwindow dialog, GdkEvent *event, Timer t);
 static void show_delay_dialog(Timer t);
 static gboolean handle_dock_event(Plug dockchild, GdkEventButton *event, Timer t);
@@ -66,16 +62,12 @@ static gboolean remove_timer(Timer t)
     gtk_main_quit();
 }
 
-static void set_icon_state(Timer t, Break on)
-{
-  t->breaktime = on;
-  gtk_image_set_from_pixmap(t->image.i, t->pixmap[on], NULL);
-  gdk_window_shape_combine_mask(t->gdkdockapp, t->bitmap[on], 0, 0);
-}
-
 static void draw_time_left(Timer t, guint seconds)
 {
-  set_icon_state(t, IDLE);
+  gchar buf[8];
+
+  g_sprintf(buf, "%02d:%02d", seconds/60, seconds%60);
+  gtk_label_set_text(t->label.l, buf);
 }
 
 static gboolean break_timeout(Timer t)
@@ -87,17 +79,10 @@ static gboolean break_timeout(Timer t)
     draw_time_left(t, t->delay.tv_sec - now.tv_sec);
     return TRUE;
   }
-  set_icon_state(t, BREAK);
+  t->expired = TRUE;
+  draw_time_left(t, 0);
   /* Don't repeat timeout */
   return FALSE;
-}
-
-static void reset_break(Timer t)
-{
-  if (t->breaktime == BREAK)
-    set_icon_state(t, IDLE);
-  while (g_source_remove_by_user_data(t));
-  g_timeout_add_seconds(1, (GSourceFunc)break_timeout, t);
 }
 
 static gboolean set_delay(Gtkwindow dialog, GdkEvent *event, Timer t)
@@ -111,7 +96,9 @@ static gboolean set_delay(Gtkwindow dialog, GdkEvent *event, Timer t)
     gtk_widget_hide(dialog.w);
   g_get_current_time(&t->delay);
   g_time_val_add(&t->delay, delay*G_USEC_PER_SEC);
-  reset_break(t);
+  while (g_source_remove_by_user_data(t));
+  g_timeout_add_seconds(1, (GSourceFunc)break_timeout, t);
+  break_timeout(t);
 }
 
 static void show_delay_dialog(Timer t)
@@ -136,7 +123,8 @@ static void show_delay_dialog(Timer t)
 static gboolean handle_dock_event(Plug dockchild, GdkEventButton *event, Timer t)
 {
   if (event->button == 1) {
-    reset_break(t);
+    if (t->expired)
+      remove_timer(t);
     return TRUE;
   } else if (event->button == 3) {
     show_delay_dialog(t);
@@ -152,12 +140,6 @@ static Timer create_icon(/*int argc, char *argv[]*/)
 {
   Window dockapp;
   XWMHints *wm_hints;
-
-  g_assert( idle_xpm[0][0] == '6' &&  idle_xpm[0][1] == '4' &&
-            idle_xpm[0][3] == '2' &&  idle_xpm[0][4] == '4' &&
-           break_xpm[0][0] == '6' && break_xpm[0][1] == '4' &&
-           break_xpm[0][3] == '2' && break_xpm[0][4] == '4' &&
-           "Size of pixmaps are wrong, should be 64x24.");
 
   Timer t = g_new0(struct timer, 1);
 
@@ -180,12 +162,9 @@ static Timer create_icon(/*int argc, char *argv[]*/)
 
   gtk_widget_realize(t->dockchild.w);
 
-  t->pixmap[IDLE]  = gdk_pixmap_create_from_xpm_d(t->dockchild.w->window, &t->bitmap[IDLE],  NULL, idle_xpm);
-  t->pixmap[BREAK] = gdk_pixmap_create_from_xpm_d(t->dockchild.w->window, &t->bitmap[BREAK], NULL, break_xpm);
-
-  t->image.w = gtk_image_new();
-  set_icon_state(t, IDLE);
-  gtk_container_add(t->dockchild.c, t->image.w);
+  gdk_window_shape_combine_mask(t->gdkdockapp, bitmap, 0, 0);
+  t->label.w = gtk_label_new("00:00");
+  gtk_container_add(t->dockchild.c, t->label.w);
 
   gtk_widget_show_all(t->dockchild.w);
 
@@ -209,6 +188,7 @@ int main(int argc, char *argv[])
 
   gtk_init(&argc, &argv);
 
+  bitmap = gdk_bitmap_create_from_data(NULL, idle_bits, idle_width, idle_height);
   add_timer();
 
   gtk_main();
