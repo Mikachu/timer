@@ -66,7 +66,12 @@ static void draw_time_left(Timer t, guint seconds)
 {
   gchar buf[8];
 
-  g_sprintf(buf, "%02d:%02d", seconds/60, seconds%60);
+  if (seconds > 3600)
+    g_sprintf(buf, "%dh%dm", seconds/3600, (seconds%3600)/60);
+  else if (seconds > 60)
+    g_sprintf(buf, "%d:%02d", seconds/60, seconds%60);
+  else
+    g_sprintf(buf, "%d", seconds);
   gtk_label_set_text(t->label.l, buf);
 }
 
@@ -95,7 +100,7 @@ static gboolean set_delay(Gtkwindow dialog, GdkEvent *event, Timer t)
   if (dialog.w)
     gtk_widget_hide(dialog.w);
   g_get_current_time(&t->delay);
-  g_time_val_add(&t->delay, delay*G_USEC_PER_SEC);
+  t->delay.tv_sec += delay;
   while (g_source_remove_by_user_data(t));
   g_timeout_add_seconds(1, (GSourceFunc)break_timeout, t);
   break_timeout(t);
