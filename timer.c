@@ -31,8 +31,40 @@ typedef struct timer {
   GdkPixmap *pixmap[NUMICONS];
   GdkBitmap *bitmap[NUMICONS];
   Break breaktime;
-  gint delay;
+  GTimeVal delay;
 } *Timer;
+
+static GList *timers;
+
+static Timer add_timer();
+static gboolean remove_timer(Timer t);
+static void set_icon_state(Timer t, Break on);
+static gboolean break_timeout(Timer t);
+static void reset_break(Timer t);
+static gboolean set_delay(Gtkwindow dialog, GdkEvent *event, Timer t);
+static void show_delay_dialog(Timer t);
+static gboolean handle_dock_event(Plug dockchild, GdkEventButton *event, Timer t);
+static Timer create_icon(/*int argc, char *argv[]*/);
+static void destroy_icon(Timer t);
+
+static Timer add_timer()
+{
+  Timer t;
+
+  t = create_icon();
+  timers = g_list_prepend(timers, t);
+  show_delay_dialog(t);
+}
+
+static gboolean remove_timer(Timer t)
+{
+  while (g_source_remove_by_user_data(t));
+  timers = g_list_remove(timers, t);
+  destroy_icon(t);
+
+  if (!timers)
+    gtk_main_quit();
+}
 
 static void set_icon_state(Timer t, Break on)
 {
@@ -41,9 +73,20 @@ static void set_icon_state(Timer t, Break on)
   gdk_window_shape_combine_mask(t->gdkdockapp, t->bitmap[on], 0, 0);
 }
 
-static gboolean break_timeout(gpointer data)
+static void draw_time_left(Timer t, guint seconds)
 {
-  Timer t = data;
+  set_icon_state(t, IDLE);
+}
+
+static gboolean break_timeout(Timer t)
+{
+  GTimeVal now;
+
+  g_get_current_time(&now);
+  if (now.tv_sec < t->delay.tv_sec) {
+    draw_time_left(t, t->delay.tv_sec - now.tv_sec);
+    return TRUE;
+  }
   set_icon_state(t, BREAK);
   /* Don't repeat timeout */
   return FALSE;
@@ -54,19 +97,25 @@ static void reset_break(Timer t)
   if (t->breaktime == BREAK)
     set_icon_state(t, IDLE);
   while (g_source_remove_by_user_data(t));
-  g_timeout_add_seconds(t->delay, (GSourceFunc)break_timeout, t);
+  g_timeout_add_seconds(1, (GSourceFunc)break_timeout, t);
 }
 
 static gboolean set_delay(Gtkwindow dialog, GdkEvent *event, Timer t)
 {
   Entry entry = t->entry;
-  t->delay = atoi(gtk_entry_get_text(entry.e));
+  gint delay;
+  delay = atoi(gtk_entry_get_text(entry.e));
+  if (!delay)
+    remove_timer(t);
   if (dialog.w)
     gtk_widget_hide(dialog.w);
+  g_get_current_time(&t->delay);
+  g_time_val_add(&t->delay, delay*G_USEC_PER_SEC);
   reset_break(t);
 }
 
-static void show_delay_dialog(Timer t) {
+static void show_delay_dialog(Timer t)
+{
   Gtkwindow dialog = t->dialog;
 
   if (!dialog.w) {
@@ -91,13 +140,15 @@ static gboolean handle_dock_event(Plug dockchild, GdkEventButton *event, Timer t
     return TRUE;
   } else if (event->button == 3) {
     show_delay_dialog(t);
+  } else if (event->button == 2) {
+    add_timer();
   }
 
   return FALSE;
 }
 
 /* I'm sorry if this code offends anyone :) */
-static Timer create_icon(int argc, char *argv[])
+static Timer create_icon(/*int argc, char *argv[]*/)
 {
   Window dockapp;
   XWMHints *wm_hints;
@@ -118,7 +169,7 @@ static Timer create_icon(int argc, char *argv[])
   wm_hints->flags = StateHint | IconWindowHint;
   XSetWMHints(GDK_DISPLAY(), dockapp, wm_hints);
   XFree(wm_hints);
-  XSetCommand(GDK_DISPLAY(), dockapp, argv, argc);
+  //XSetCommand(GDK_DISPLAY(), dockapp, argv, argc);
 
   t->gdkdockapp = gdk_window_foreign_new(dockapp);
 
@@ -146,16 +197,19 @@ static Timer create_icon(int argc, char *argv[])
   return t;
 }
 
+static void destroy_icon(Timer t)
+{
+  gdk_window_hide(t->gdkdockapp);
+#warning crazy leaks here
+}
+
 int main(int argc, char *argv[])
 {
   Timer t;
 
   gtk_init(&argc, &argv);
 
-  t = create_icon(argc, argv);
-
-  show_delay_dialog(t);
-  //g_timeout_add_seconds(delay, (GSourceFunc)break_timeout, NULL);
+  add_timer();
 
   gtk_main();
 
