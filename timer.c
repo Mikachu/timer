@@ -38,7 +38,7 @@ static char **argv;
 
 static Timer add_timer();
 static gboolean remove_timer(Timer t);
-static gboolean break_timeout(Timer t);
+static gboolean timer_timeout(Timer t);
 static gboolean set_delay(Gtkwindow dialog, GdkEvent *event, Timer t);
 static void show_delay_dialog(Timer t);
 static gboolean handle_dock_event(Plug dockchild, GdkEventButton *event, Timer t);
@@ -86,7 +86,7 @@ static gint get_time_left(Timer t)
   return t->delay.tv_sec - now.tv_sec;
 }
 
-static gboolean break_timeout(Timer t)
+static gboolean timer_timeout(Timer t)
 {
   gint timeleft = get_time_left(t);
 
@@ -112,8 +112,8 @@ static gboolean set_delay(Gtkwindow dialog, GdkEvent *event, Timer t)
   g_get_current_time(&t->delay);
   t->delay.tv_sec += delay;
   while (g_source_remove_by_user_data(t));
-  g_timeout_add_seconds(1, (GSourceFunc)break_timeout, t);
-  break_timeout(t);
+  g_timeout_add_seconds(1, (GSourceFunc)timer_timeout, t);
+  timer_timeout(t);
 }
 
 static gboolean set_delay_entrycb(gpointer data, Timer t)
