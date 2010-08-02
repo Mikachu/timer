@@ -98,6 +98,8 @@ static gboolean timer_timeout(Timer t)
     draw_time_left(t, 0);
   }
   set_random_color(t);
+  if (t->expired++ < 6)
+    gdk_beep();
 
   return TRUE;
 }
