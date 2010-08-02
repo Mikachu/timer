@@ -106,23 +106,27 @@ static gboolean set_delay(Gtkwindow dialog, GdkEvent *event, Timer t)
   break_timeout(t);
 }
 
+static gboolean set_delay_entrycb(gpointer data, Timer t)
+{
+  return set_delay(t->dialog, NULL, t);
+}
+
 static void show_delay_dialog(Timer t)
 {
-  Gtkwindow dialog = t->dialog;
-
-  if (!dialog.w) {
-    dialog.w = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-    gtk_window_set_title(dialog.d, "Timer");
-    gtk_window_set_position(dialog.d, GTK_WIN_POS_CENTER);
+  if (!t->dialog.w) {
+    t->dialog.w = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_title(t->dialog.d, "Timer");
+    gtk_window_set_position(t->dialog.d, GTK_WIN_POS_CENTER);
 
     t->entry.w = gtk_entry_new();
 
-    gtk_container_add(dialog.c, t->entry.w);
+    gtk_container_add(t->dialog.c, t->entry.w);
 
-    g_signal_connect(dialog.o, "delete-event", G_CALLBACK(set_delay), t);
+    g_signal_connect(t->dialog.o, "delete-event", G_CALLBACK(set_delay), t);
+    g_signal_connect(t->entry.o, "activate", G_CALLBACK(set_delay_entrycb), t);
   }
 
-  gtk_widget_show_all(dialog.w);
+  gtk_widget_show_all(t->dialog.w);
 }
 
 static gboolean handle_dock_event(Plug dockchild, GdkEventButton *event, Timer t)
@@ -168,7 +172,7 @@ static Timer create_icon(/*int argc, char *argv[]*/)
   gtk_widget_realize(t->dockchild.w);
 
   gdk_window_shape_combine_mask(t->gdkdockapp, bitmap, 0, 0);
-  t->label.w = gtk_label_new("00:00");
+  t->label.w = gtk_label_new(NULL);
   gtk_container_add(t->dockchild.c, t->label.w);
 
   gtk_widget_show_all(t->dockchild.w);
