@@ -62,7 +62,7 @@ static gboolean remove_timer(Timer t)
     gtk_main_quit();
 }
 
-static void draw_time_left(Timer t, guint seconds)
+static void draw_time_left(Timer t, gint seconds)
 {
   gchar buf[8];
 
@@ -75,13 +75,21 @@ static void draw_time_left(Timer t, guint seconds)
   gtk_label_set_text(t->label.l, buf);
 }
 
-static gboolean break_timeout(Timer t)
+static gint get_time_left(Timer t)
 {
   GTimeVal now;
 
   g_get_current_time(&now);
-  if (now.tv_sec < t->delay.tv_sec) {
-    draw_time_left(t, t->delay.tv_sec - now.tv_sec);
+
+  return t->delay.tv_sec - now.tv_sec;
+}
+
+static gboolean break_timeout(Timer t)
+{
+  gint timeleft = get_time_left(t);
+
+  if (timeleft > 0) {
+    draw_time_left(t, timeleft);
     return TRUE;
   }
   t->expired = TRUE;
@@ -126,6 +134,23 @@ static void show_delay_dialog(Timer t)
     g_signal_connect(t->entry.o, "activate", G_CALLBACK(set_delay_entrycb), t);
   }
 
+  if (gtk_widget_get_mapped(t->dialog.w))
+    return;
+  else {
+    gchar *str;
+    gint seconds;
+
+    seconds = get_time_left(t);
+    if (seconds > 0)
+      str = g_strdup_printf("%i", seconds);
+    else
+      str = g_strdup("");
+
+    gtk_entry_set_text(t->entry.e, str);
+    g_free(str);
+
+    while (g_source_remove_by_user_data(t));
+  }
   gtk_widget_show_all(t->dialog.w);
 }
 
