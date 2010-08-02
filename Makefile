@@ -2,7 +2,7 @@ CC=gcc
 SPARSE=sparse
 
 all:
-	$(CC) `pkg-config gtk+-2.0 --cflags --libs` timer.c -o timer $(CFLAGS)
+	$(CC) -std=c99 `pkg-config gtk+-2.0 --cflags --libs` timer.c -o timer $(CFLAGS)
 
 clean:
 	rm -f timer
