@@ -69,11 +69,11 @@ static void draw_time_left(Timer t, gint seconds)
   gchar buf[8];
 
   if (seconds > 3600)
-    g_sprintf(buf, "%dh%dm", seconds/3600, (seconds%3600)/60);
+    g_snprintf(buf, 8, "%dh%dm", seconds/3600, (seconds%3600)/60);
   else if (seconds > 60)
-    g_sprintf(buf, "%d:%02d", seconds/60, seconds%60);
+    g_snprintf(buf, 8, "%d:%02d", seconds/60, seconds%60);
   else
-    g_sprintf(buf, "%d", seconds);
+    g_snprintf(buf, 8, "%d", seconds);
   gtk_label_set_text(t->label.l, buf);
 }
 
