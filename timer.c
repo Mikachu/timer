@@ -15,12 +15,6 @@
 #include <X11/extensions/shape.h>
 #include "pixmaps/idle.xbm"
 
-typedef enum {
-  IDLE,
-  BREAK,
-  NUMICONS
-} Break;
-
 typedef struct timer {
   Plug dockchild;
   GdkWindow *gdkdockapp;
