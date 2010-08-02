@@ -156,7 +156,14 @@ static void show_delay_dialog(Timer t)
   gtk_widget_show_all(t->dialog.w);
 }
 
-static gboolean handle_dock_event(Plug dockchild, GdkEventButton *event, Timer t)
+static void set_random_color(GtkWidget *w)
+{
+  gtk_widget_modify_bg(w, GTK_STATE_NORMAL, &(GdkColor){0, g_random_int_range(0, 65535),
+                                                           g_random_int_range(0, 65535),
+                                                           g_random_int_range(0, 65535)});
+}
+
+static gboolean handle_dock_button_event(Plug dockchild, GdkEventButton *event, Timer t)
 {
   if (event->button == 1) {
     if (t->expired)
@@ -171,6 +178,14 @@ static gboolean handle_dock_event(Plug dockchild, GdkEventButton *event, Timer t
   return FALSE;
 }
 
+static gboolean handle_dock_scroll_event(Plug dockchild, GdkEventScroll *event, Timer t)
+{
+  if (event->direction == GDK_SCROLL_UP || event->direction == GDK_SCROLL_DOWN) {
+    set_random_color(dockchild.w);
+  }
+
+  return FALSE;
+}
 /* I'm sorry if this code offends anyone :) */
 static Timer create_icon(/*int argc, char *argv[]*/)
 {
@@ -193,9 +208,10 @@ static Timer create_icon(/*int argc, char *argv[]*/)
 
   t->dockchild.w = gtk_plug_new(0);
   gtk_widget_add_events(t->dockchild.w, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK);
-  g_signal_connect(t->dockchild.w, "button-release-event", G_CALLBACK(handle_dock_event), t);
+  g_signal_connect(t->dockchild.w, "button-release-event", G_CALLBACK(handle_dock_button_event), t);
+  g_signal_connect(t->dockchild.w, "scroll-event", G_CALLBACK(handle_dock_scroll_event), t);
   gtk_window_set_default_size(t->dockchild.d, 64, 24);
-
+  set_random_color(t->dockchild.w);
   gtk_widget_realize(t->dockchild.w);
 
   gdk_window_shape_combine_mask(t->gdkdockapp, bitmap, 0, 0);
