@@ -33,6 +33,8 @@ typedef struct timer {
 
 static GList *timers;
 static GdkBitmap *bitmap;
+static int argc;
+static char **argv;
 
 static Timer add_timer();
 static gboolean remove_timer(Timer t);
@@ -40,7 +42,7 @@ static gboolean break_timeout(Timer t);
 static gboolean set_delay(Gtkwindow dialog, GdkEvent *event, Timer t);
 static void show_delay_dialog(Timer t);
 static gboolean handle_dock_event(Plug dockchild, GdkEventButton *event, Timer t);
-static Timer create_icon(/*int argc, char *argv[]*/);
+static Timer create_icon();
 static void destroy_icon(Timer t);
 
 static Timer add_timer()
@@ -185,7 +187,7 @@ static Timer create_icon(/*int argc, char *argv[]*/)
   wm_hints->flags = StateHint | IconWindowHint;
   XSetWMHints(GDK_DISPLAY(), dockapp, wm_hints);
   XFree(wm_hints);
-  //XSetCommand(GDK_DISPLAY(), dockapp, argv, argc);
+  XSetCommand(GDK_DISPLAY(), dockapp, argv, argc);
 
   t->gdkdockapp = gdk_window_foreign_new(dockapp);
 
@@ -216,9 +218,12 @@ static void destroy_icon(Timer t)
 #warning crazy leaks here
 }
 
-int main(int argc, char *argv[])
+int main(int c, char *v[])
 {
   Timer t;
+
+  argc = c;
+  argv = v;
 
   gtk_init(&argc, &argv);
 
