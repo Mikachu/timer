@@ -284,13 +284,16 @@ int main(int c, char *v[])
 {
   Timer t;
 
+  gtk_init(&c, &v);
+
   argc = c;
   argv = v;
 
-  gtk_init(&argc, &argv);
-
   bitmap = gdk_bitmap_create_from_data(NULL, idle_bits, idle_width, idle_height);
-  add_timer(argc > 1 ? parse_num(argv[1]) : 0);
+  if (c > 1) while (c-- > 1)
+    add_timer(parse_num(v[c]));
+  else
+    add_timer(0);
 
   gtk_main();
 
