@@ -174,8 +174,10 @@ static void show_delay_dialog(Timer t)
     g_signal_connect(t->entry.o, "activate", G_CALLBACK(set_delay_entrycb), t);
   }
 
-  if (gtk_widget_get_mapped(t->dialog.w))
+  if (gtk_widget_get_mapped(t->dialog.w)) {
+    remove_timer(t);
     return;
+  }
   else {
     gchar *str;
     gint seconds;
