@@ -30,12 +30,14 @@ static GdkBitmap *bitmap;
 static int argc;
 static char **argv;
 
-static Timer add_timer();
+static Timer add_timer(gint delay);
 static gboolean remove_timer(Timer t);
 static void draw_time_left(Timer t, gint seconds);
 static gint get_time_left(Timer t);
 static gboolean timer_timeout(Timer t);
-static gboolean set_delay(Gtkwindow dialog, GdkEvent *event, Timer t);
+static gint parse_num(const gchar *string);
+static void set_delay(gint delay, Timer t);
+static gboolean set_delay_deletecb(Gtkwindow dialog, GdkEvent *event, Timer t);
 static gboolean set_delay_entrycb(gpointer data, Timer t);
 static void show_delay_dialog(Timer t);
 static void set_random_color(Timer t);
@@ -44,13 +46,17 @@ static gboolean handle_dock_scroll_event(Plug dockchild, GdkEventScroll *event, 
 static Timer create_icon();
 static void destroy_icon(Timer t);
 
-static Timer add_timer()
+static Timer add_timer(gint delay)
 {
   Timer t;
 
   t = create_icon();
   timers = g_list_prepend(timers, t);
-  show_delay_dialog(t);
+
+  if (delay > 0)
+    set_delay(delay, t);
+  else
+    show_delay_dialog(t);
 }
 
 static gboolean remove_timer(Timer t)
@@ -104,15 +110,30 @@ static gboolean timer_timeout(Timer t)
   return TRUE;
 }
 
-static gboolean set_delay(Gtkwindow dialog, GdkEvent *event, Timer t)
+static gint parse_num(const gchar *string_in)
 {
-  Entry entry = t->entry;
-  gint delay;
-  delay = atoi(gtk_entry_get_text(entry.e));
+  gint number = 0;
+  gchar *string = (gchar *)string_in;
+
+  for (;;) {
+    gint num_part;
+    num_part = strtol(string, &string, 10);
+    if (*string == 'm')
+      num_part *= 60;
+    else if (*string == 'h')
+      num_part *= 3600;
+    number += num_part;
+    if (*string == '\0')
+      break;
+    string++;
+  }
+  return number;
+}
+
+static void set_delay(gint delay, Timer t)
+{
   if (!delay)
     remove_timer(t);
-  if (dialog.w)
-    gtk_widget_hide(dialog.w);
   g_get_current_time(&t->delay);
   t->delay.tv_sec += delay;
   t->expired = FALSE;
@@ -121,9 +142,21 @@ static gboolean set_delay(Gtkwindow dialog, GdkEvent *event, Timer t)
   timer_timeout(t);
 }
 
+static gboolean set_delay_deletecb(Gtkwindow dialog, GdkEvent *event, Timer t)
+{
+  Entry entry = t->entry;
+  gint delay;
+  delay = parse_num(gtk_entry_get_text(entry.e));
+  if (dialog.w)
+    gtk_widget_hide(dialog.w);
+  set_delay(delay, t);
+
+  return TRUE;
+}
+
 static gboolean set_delay_entrycb(gpointer data, Timer t)
 {
-  return set_delay(t->dialog, NULL, t);
+  return set_delay_deletecb(t->dialog, NULL, t);
 }
 
 static void show_delay_dialog(Timer t)
@@ -137,7 +170,7 @@ static void show_delay_dialog(Timer t)
 
     gtk_container_add(t->dialog.c, t->entry.w);
 
-    g_signal_connect(t->dialog.o, "delete-event", G_CALLBACK(set_delay), t);
+    g_signal_connect(t->dialog.o, "delete-event", G_CALLBACK(set_delay_deletecb), t);
     g_signal_connect(t->entry.o, "activate", G_CALLBACK(set_delay_entrycb), t);
   }
 
@@ -183,7 +216,7 @@ static gboolean handle_dock_button_event(Plug dockchild, GdkEventButton *event, 
   } else if (event->button == 3) {
     show_delay_dialog(t);
   } else if (event->button == 2) {
-    add_timer();
+    add_timer(0);
   }
 
   return FALSE;
@@ -255,7 +288,7 @@ int main(int c, char *v[])
   gtk_init(&argc, &argv);
 
   bitmap = gdk_bitmap_create_from_data(NULL, idle_bits, idle_width, idle_height);
-  add_timer();
+  add_timer(argc > 1 ? parse_num(argv[1]) : 0);
 
   gtk_main();
 
