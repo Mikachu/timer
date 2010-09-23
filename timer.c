@@ -277,6 +277,7 @@ static Timer create_icon(/*int argc, char *argv[]*/)
 static void destroy_icon(Timer t)
 {
   gdk_window_hide(t->gdkdockapp);
+  gtk_widget_destroy(t->dialog.w);
 #warning crazy leaks here
 }
 
