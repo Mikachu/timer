@@ -238,7 +238,7 @@ static Timer create_icon(/*int argc, char *argv[]*/)
   Window dockapp;
   XWMHints *wm_hints;
 
-  Timer t = g_new0(struct timer, 1);
+  Timer t = g_slice_new0(struct timer);
 
   dockapp = XCreateSimpleWindow(GDK_DISPLAY(), GDK_ROOT_WINDOW(), 0, 0, 64, 24, 0, 0, 0);
   wm_hints = XAllocWMHints();
@@ -276,9 +276,11 @@ static Timer create_icon(/*int argc, char *argv[]*/)
 
 static void destroy_icon(Timer t)
 {
-  gdk_window_hide(t->gdkdockapp);
+  gdk_window_destroy(t->gdkdockapp);
+  gdk_window_unref(t->gdkdockapp);
+  gtk_widget_destroy(t->dockchild.w);
   gtk_widget_destroy(t->dialog.w);
-#warning crazy leaks here
+  g_slice_free(struct timer, t);
 }
 
 int main(int c, char *v[])
