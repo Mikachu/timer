@@ -212,7 +212,7 @@ static void set_random_color(Timer t)
 static gboolean handle_dock_button_event(Plug dockchild, GdkEventButton *event, Timer t)
 {
   if (event->button == 1) {
-    if (t->expired)
+    if (t->expired || get_time_left(t) < 5)
       remove_timer(t);
     return TRUE;
   } else if (event->button == 3) {
@@ -279,7 +279,7 @@ static void destroy_icon(Timer t)
   gdk_window_destroy(t->gdkdockapp);
   gdk_window_unref(t->gdkdockapp);
   gtk_widget_destroy(t->dockchild.w);
-  gtk_widget_destroy(t->dialog.w);
+  if (t->dialog.w) gtk_widget_destroy(t->dialog.w);
   g_slice_free(struct timer, t);
 }
 
