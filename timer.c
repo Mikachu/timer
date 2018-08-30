@@ -32,7 +32,7 @@ static char **argv;
 
 static Timer add_timer(gint delay);
 static gboolean remove_timer(Timer t);
-static void draw_time_left(Timer t, gint seconds);
+static void draw_time_left(Timer t, gint seconds, gboolean expired);
 static gint get_time_left(Timer t);
 static gboolean timer_timeout(Timer t);
 static gint parse_num(const gchar *string);
@@ -69,16 +69,16 @@ static gboolean remove_timer(Timer t)
     gtk_main_quit();
 }
 
-static void draw_time_left(Timer t, gint seconds)
+static void draw_time_left(Timer t, gint seconds, gboolean expired)
 {
-  gchar buf[8];
+  gchar buf[9] = "-";
 
   if (seconds > 3600)
-    g_snprintf(buf, 8, "%dh%dm", seconds/3600, (seconds%3600)/60);
+    g_snprintf(buf+expired, 8, "%dh%dm", seconds/3600, (seconds%3600)/60);
   else if (seconds > 60)
-    g_snprintf(buf, 8, "%d:%02d", seconds/60, seconds%60);
+    g_snprintf(buf+expired, 8, "%d:%02d", seconds/60, seconds%60);
   else
-    g_snprintf(buf, 8, "%d", seconds);
+    g_snprintf(buf+expired, 8, "%d", seconds);
   gtk_label_set_text(t->label.l, buf);
 }
 
@@ -96,13 +96,13 @@ static gboolean timer_timeout(Timer t)
   gint timeleft = get_time_left(t);
 
   if (timeleft > 0) {
-    draw_time_left(t, timeleft);
+    draw_time_left(t, timeleft, 0);
     return TRUE;
   }
   if (!t->expired) {
     t->expired = TRUE;
-    draw_time_left(t, 0);
   }
+  draw_time_left(t, -timeleft, 1);
   set_random_color(t);
   if (t->expired++ < 6)
     gdk_beep();
