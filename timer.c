@@ -132,8 +132,10 @@ static gint parse_num(const gchar *string_in)
 
 static void set_delay(gint delay, Timer t)
 {
-  if (!delay)
+  if (!delay) {
     remove_timer(t);
+    return;
+  }
   g_get_current_time(&t->delay);
   t->delay.tv_sec += delay;
   t->expired = FALSE;
