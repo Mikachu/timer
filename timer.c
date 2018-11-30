@@ -31,7 +31,7 @@ static GdkBitmap *bitmap;
 static int argc;
 static char **argv;
 
-static Timer add_timer(gint delay);
+static Timer add_timer(gint delay, gchar *note);
 static gboolean remove_timer(Timer t);
 static void draw_time_left(Timer t, gint seconds, gboolean expired);
 static gint get_time_left(Timer t);
@@ -47,12 +47,15 @@ static gboolean handle_dock_scroll_event(Plug dockchild, GdkEventScroll *event, 
 static Timer create_icon();
 static void destroy_icon(Timer t);
 
-static Timer add_timer(gint delay)
+static Timer add_timer(gint delay, gchar *note)
 {
   Timer t;
 
   t = create_icon();
   timers = g_list_prepend(timers, t);
+
+  if (note)
+    gtk_widget_set_tooltip_text(t->label.w, note);
 
   if (delay > 0)
     set_delay(delay, t);
@@ -185,6 +188,11 @@ static void show_delay_dialog(Timer t)
     l.w = gtk_label_new("Note:");
     gtk_container_add(vbox.c, l.w);
     gtk_container_add(vbox.c, t->note.w);
+    gchar *tip = gtk_widget_get_tooltip_text(t->label.w);
+    if (tip) {
+      gtk_entry_set_text(t->note.e, tip);
+      g_free(tip);
+    }
 
     g_signal_connect(t->dialog.o, "delete-event", G_CALLBACK(set_delay_deletecb), t);
     g_signal_connect(t->entry.o, "activate", G_CALLBACK(set_delay_entrycb), t);
@@ -236,7 +244,7 @@ static gboolean handle_dock_button_event(Plug dockchild, GdkEventButton *event, 
   } else if (event->button == 3) {
     show_delay_dialog(t);
   } else if (event->button == 2) {
-    add_timer(0);
+    add_timer(0, NULL);
   }
 
   return FALSE;
@@ -311,10 +319,12 @@ int main(int c, char *v[])
   argv = v;
 
   bitmap = gdk_bitmap_create_from_data(NULL, idle_bits, idle_width, idle_height);
-  if (c > 1) while (c-- > 1)
-    add_timer(parse_num(v[c]));
+  if (c == 3 && !parse_num(v[2])) {
+    add_timer(parse_num(v[1]), v[2]);
+  } else if (c > 1) while (c-- > 1)
+    add_timer(parse_num(v[c]), NULL);
   else
-    add_timer(0);
+    add_timer(0, NULL);
 
   gtk_main();
 
