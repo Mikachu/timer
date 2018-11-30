@@ -89,6 +89,13 @@ typedef union {
 } Entry;
 
 typedef union {
+  GtkVBox *v;
+  GtkWidget *w;
+  GtkContainer *c;
+  GObject *o;
+} VBox;
+
+typedef union {
   GtkImage *i;
   GtkWidget *w;
   GObject *o;

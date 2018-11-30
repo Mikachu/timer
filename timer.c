@@ -20,6 +20,7 @@ typedef struct timer {
   GdkWindow *gdkdockapp;
   Gtkwindow dialog;
   Entry entry;
+  Entry note;
   Label label;
   GTimeVal delay;
   gboolean expired;
@@ -146,11 +147,11 @@ static void set_delay(gint delay, Timer t)
 
 static gboolean set_delay_deletecb(Gtkwindow dialog, GdkEvent *event, Timer t)
 {
-  Entry entry = t->entry;
   gint delay;
-  delay = parse_num(gtk_entry_get_text(entry.e));
+  delay = parse_num(gtk_entry_get_text(t->entry.e));
   if (dialog.w)
     gtk_widget_hide(dialog.w);
+  gtk_widget_set_tooltip_text(t->label.w, gtk_entry_get_text(t->note.e));
   set_delay(delay, t);
 
   return TRUE;
@@ -164,16 +165,30 @@ static gboolean set_delay_entrycb(gpointer data, Timer t)
 static void show_delay_dialog(Timer t)
 {
   if (!t->dialog.w) {
+    VBox vbox;
+    Label l;
+
     t->dialog.w = gtk_window_new(GTK_WINDOW_TOPLEVEL);
     gtk_window_set_title(t->dialog.d, "Timer");
     gtk_window_set_position(t->dialog.d, GTK_WIN_POS_CENTER);
 
     t->entry.w = gtk_entry_new();
+    t->note.w = gtk_entry_new();
+    vbox.w = gtk_vbox_new(TRUE, 5);
+    l.w = gtk_label_new("Time:");
 
-    gtk_container_add(t->dialog.c, t->entry.w);
+    gtk_container_add(t->dialog.c, vbox.w);
+
+    gtk_container_add(vbox.c, l.w);
+    gtk_container_add(vbox.c, t->entry.w);
+
+    l.w = gtk_label_new("Note:");
+    gtk_container_add(vbox.c, l.w);
+    gtk_container_add(vbox.c, t->note.w);
 
     g_signal_connect(t->dialog.o, "delete-event", G_CALLBACK(set_delay_deletecb), t);
     g_signal_connect(t->entry.o, "activate", G_CALLBACK(set_delay_entrycb), t);
+    g_signal_connect(t->note.o, "activate", G_CALLBACK(set_delay_entrycb), t);
   }
 
   if (gtk_widget_get_mapped(t->dialog.w)) {
@@ -193,6 +208,7 @@ static void show_delay_dialog(Timer t)
     gtk_entry_set_text(t->entry.e, str);
     g_free(str);
 
+    gtk_widget_grab_focus(t->entry.w);
     while (g_source_remove_by_user_data(t));
   }
   gtk_widget_show_all(t->dialog.w);
