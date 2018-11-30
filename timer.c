@@ -106,7 +106,18 @@ static gboolean timer_timeout(Timer t)
   if (!t->expired) {
     t->expired = TRUE;
   }
-  draw_time_left(t, -timeleft, 1);
+  if (timeleft & 1) {
+    draw_time_left(t, -timeleft, 1);
+  } else {
+    gchar *tip = gtk_widget_get_tooltip_text(t->label.w);
+    if (tip) {
+      gtk_label_set_text(t->label.l, tip);
+      g_free(tip);
+    } else {
+      draw_time_left(t, -timeleft, 1);
+    }
+  }
+
   set_random_color(t);
   if (t->expired++ < 6)
     gdk_beep();
