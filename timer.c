@@ -137,6 +137,10 @@ static gint parse_num(const gchar *string_in)
       num_part *= 60;
     else if (*string == 'h')
       num_part *= 3600;
+    else if (*string == 'r')
+      num_part *= 60 * 8; // 1 original resin in genshin impact :)
+    else if (*string == 'c')
+      num_part *= 60 * 8 * 40; // 1 condensed resin in genshin impact :)
     number += num_part;
     if (*string == '\0')
       break;
