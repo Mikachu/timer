@@ -23,6 +23,7 @@ typedef struct timer {
   Entry note;
   Label label;
   GTimeVal delay;
+  gint color[4];
   gboolean expired;
 } *Timer;
 
@@ -41,7 +42,8 @@ static void set_delay(gint delay, Timer t);
 static gboolean set_delay_deletecb(Gtkwindow dialog, GdkEvent *event, Timer t);
 static gboolean set_delay_entrycb(gpointer data, Timer t);
 static void show_delay_dialog(Timer t);
-static void set_random_color(Timer t);
+static void set_random_color(Timer t, gboolean temporary);
+static void restore_color(Timer t);
 static gboolean handle_dock_button_event(Plug dockchild, GdkEventButton *event, Timer t);
 static gboolean handle_dock_scroll_event(Plug dockchild, GdkEventScroll *event, Timer t);
 static Timer create_icon();
@@ -118,7 +120,7 @@ static gboolean timer_timeout(Timer t)
     }
   }
 
-  set_random_color(t);
+  set_random_color(t, TRUE);
   if (t->expired++ < 6)
     gdk_beep();
 
@@ -160,6 +162,7 @@ static void set_delay(gint delay, Timer t)
   t->expired = FALSE;
   while (g_source_remove_by_user_data(t));
   g_timeout_add_seconds(1, (GSourceFunc)timer_timeout, t);
+  restore_color(t);
   timer_timeout(t);
 }
 
@@ -237,15 +240,30 @@ static void show_delay_dialog(Timer t)
   gtk_widget_show_all(t->dialog.w);
 }
 
-static void set_random_color(Timer t)
+static void set_random_color(Timer t, gboolean temporary)
 {
-  int c[4] = {0};
-  for (int i = 0; i < 3; i++) {
+  gint c[4] = {0};
+  for (gint i = 0; i < 3; i++) {
     c[i] = g_random_int_range(0, 65535);
     c[3] += c[i];
   }
   c[3] = c[3] > 3*65535/2 ? 0 : 65535;
 
+  gtk_widget_modify_bg(t->dockchild.w, GTK_STATE_NORMAL, &(GdkColor){0, c[0], c[1], c[2]});
+  gtk_widget_modify_fg(t->label.w, GTK_STATE_NORMAL, &(GdkColor){0, c[3], c[3], c[3]});
+
+  if (temporary)
+    return;
+
+  t->color[0] = c[0];
+  t->color[1] = c[1];
+  t->color[2] = c[2];
+  t->color[3] = c[3];
+}
+
+static void restore_color(Timer t)
+{
+  gint *c = t->color;
   gtk_widget_modify_bg(t->dockchild.w, GTK_STATE_NORMAL, &(GdkColor){0, c[0], c[1], c[2]});
   gtk_widget_modify_fg(t->label.w, GTK_STATE_NORMAL, &(GdkColor){0, c[3], c[3], c[3]});
 }
@@ -268,7 +286,7 @@ static gboolean handle_dock_button_event(Plug dockchild, GdkEventButton *event, 
 static gboolean handle_dock_scroll_event(Plug dockchild, GdkEventScroll *event, Timer t)
 {
   if (event->direction == GDK_SCROLL_UP || event->direction == GDK_SCROLL_DOWN) {
-    set_random_color(t);
+    set_random_color(t, FALSE);
   }
 
   return FALSE;
@@ -304,7 +322,7 @@ static Timer create_icon(/*int argc, char *argv[]*/)
   t->label.w = gtk_label_new(NULL);
   gtk_container_add(t->dockchild.c, t->label.w);
 
-  set_random_color(t);
+  set_random_color(t, FALSE);
   gtk_widget_show_all(t->dockchild.w);
 
   gdk_window_reparent(t->dockchild.w->window, t->gdkdockapp, 0, 0);
